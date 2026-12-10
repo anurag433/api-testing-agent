@@ -1,0 +1,18 @@
+
+API Name: TaskFlow Todo API
+
+Endpoint: POST /api/todos/
+
+Requirements:
+
+R1: The title field is mandatory.
+
+R2: The title must be a non-blank string.
+
+R3: The priority field is mandatory.
+
+R4: Priority must be an integer between 1 and 10 inclusive.
+
+R5: Valid requests return HTTP 201.
+
+R6: Requests with invalid or missing required fields return HTTP 400.
