@@ -6,6 +6,8 @@ from llm import LLMService
 from planner import TestPlanner
 from openapi_parser import OpenAPIParser
 from validator import ContractValidator
+from http_executor import HTTPExecutor
+from response_validator import validate_execution
 
 def read_documented_status(prompt, responses):
     """Accept a documented HTTP status, or Enter to skip."""
@@ -354,12 +356,105 @@ def main():
 
         print("File:", output_file)
 
+        print("\n" + "=" * 60)
+        print("DAY 5: HTTP TEST EXECUTION")
+        print("=" * 60)
+
+        with output_file.open("r", encoding="utf-8") as file:
+            saved_data = json.load(file)
+
+        test_cases = saved_data.get("test_cases", [])
+
+        if not test_cases:
+            print("No test cases available for execution.")
+
+        else:
+            base_url = input(
+                "\nEnter API base URL "
+                "[http://127.0.0.1:8000]: "
+            ).strip() or "http://127.0.0.1:8000"
+
+            mutation_methods = {"POST", "PUT", "PATCH", "DELETE"}
+
+            has_mutations = any(
+                test["method"].upper() in mutation_methods
+                for test in test_cases
+            )
+
+            allow_mutations = False
+
+            if has_mutations:
+                print("\nWARNING: Mutation tests can modify API data.")
+                print("Use a disposable test database.")
+
+                approval = input(
+                    "Type RUN to approve mutation tests: "
+                ).strip()
+
+                allow_mutations = approval == "RUN"
+
+            executor = HTTPExecutor(base_url=base_url)
+
+            try:
+                execution_results = executor.execute_all(
+                    test_cases,
+                    allow_mutations=allow_mutations
+                )
+
+                final_results = []
+
+                for test_case, execution_result in zip(
+                    test_cases, execution_results
+                ):
+                    validation = validate_execution(
+                        test_case,
+                        execution_result
+                    )
+                    final_results.append(validation)
+                print("\n" + "=" * 60)
+                print("API EXECUTION REPORT")
+                print("=" * 60)
+
+                for result in final_results:
+                    print("\nTest ID:", result["test_id"])
+                    print(
+                        "Endpoint:",
+                        result["method"],
+                        result["path"]
+                    )
+                    print(
+                        "Expected Status:",
+                        result["expected_status"]
+                    )
+                    print(
+                        "Actual Status:",
+                        result["actual_status"]
+                    )
+                    print("Result:", result["status"])
+                    print("Reason:", result["reason"])
+
+                report_file = output_dir / "execution_report.json"
+
+                with report_file.open(
+                    "w", encoding="utf-8"
+                ) as file:
+                    json.dump(
+                        final_results,
+                        file,
+                        indent=4,
+                        ensure_ascii=False
+                    )
+                print("\nExecution report saved:", report_file)
+            finally:
+                executor.close()
+
     except Exception as error:
 
         print("Error Type:", type(error).__name__)
-
         print("Error Message:", error)
+
 
 if __name__ == "__main__":
 
     main()
+

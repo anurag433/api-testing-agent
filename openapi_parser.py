@@ -229,7 +229,7 @@ class OpenAPIParser:
             name: self.resolve_refs(security_schemes[name])
 
             for requirement in security
-
+            
             for name in requirement
 
             if name in security_schemes
